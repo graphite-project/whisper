@@ -106,9 +106,9 @@ def fill_archives(src, dst, startFrom):
         (start, end, step) = timeInfo
         gapstart = None
         for v in values:
-            if not v and not gapstart:
+            if v is None and not gapstart:
                 gapstart = start
-            elif v and gapstart:
+            elif v is not None and gapstart:
                 # ignore single units lost
                 if (start - gapstart) > archive['secondsPerPoint']:
                     fill(src, dst, gapstart - step, start)
