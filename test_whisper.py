@@ -7,6 +7,7 @@ import math
 import random
 import struct
 import errno
+import subprocess
 from datetime import datetime
 
 try:
@@ -426,6 +427,34 @@ class TestWhisper(WhisperTestBase):
         self._update(testdb)
 
         whisper.merge(self.filename, testdb)
+
+    def test_fill_keeps_zeros(self):
+        """whisper-fill only fills gaps, a stored 0.0 is not a gap"""
+        testdb = f"test-{self.filename}"
+        for path in (self.filename, testdb):
+            self.addCleanup(self._remove, path)
+            whisper.create(path, [(1, 60)])
+
+        now = int(time.time())
+        points = range(now - 30, now)
+        whisper.update_many(self.filename, [(t, 5.0) for t in points])
+        # zeros, then a gap of 10 points, then zeros again
+        gap = range(now - 20, now - 10)
+        whisper.update_many(testdb, [(t, 0.0) for t in points if t not in gap])
+
+        script = os.path.join('bin', 'whisper-fill.py')
+        env = os.environ.copy()
+        repo_dir = os.path.dirname(os.path.abspath(__file__))
+        env['PYTHONPATH'] = os.pathsep.join([repo_dir, env.get('PYTHONPATH', '')])
+        subprocess.check_call([sys.executable, script, self.filename, testdb], env=env)
+
+        (start, _, step), values = whisper.fetch(testdb, now - 31, now - 1)
+        filled = {start + i * step: v for i, v in enumerate(values)}
+        for t in gap:
+            self.assertEqual(filled[t], 5.0)
+        # the point that ends a gap is always copied, so leave those out
+        for t in list(range(now - 29, now - 20)) + list(range(now - 9, now)):
+            self.assertEqual(filled[t], 0.0)
 
     def test_merge_empty(self):
         """
