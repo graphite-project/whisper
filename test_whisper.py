@@ -443,7 +443,10 @@ class TestWhisper(WhisperTestBase):
         whisper.update_many(testdb, [(t, 0.0) for t in points if t not in gap])
 
         script = os.path.join('bin', 'whisper-fill.py')
-        subprocess.check_call([sys.executable, script, self.filename, testdb])
+        env = os.environ.copy()
+        repo_dir = os.path.dirname(os.path.abspath(__file__))
+        env['PYTHONPATH'] = os.pathsep.join([repo_dir, env.get('PYTHONPATH', '')])
+        subprocess.check_call([sys.executable, script, self.filename, testdb], env=env)
 
         (start, _, step), values = whisper.fetch(testdb, now - 31, now - 1)
         filled = {start + i * step: v for i, v in enumerate(values)}
