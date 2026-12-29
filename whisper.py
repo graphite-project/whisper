@@ -411,11 +411,13 @@ def __writeHeaderMetadata(fh, aggregationMethod, maxRetention, xFilesFactor, arc
 
   try:
     xFilesFactor = float(xFilesFactor)
-  except ValueError:
+  except (TypeError, ValueError):
     raise InvalidXFilesFactor("Invalid xFilesFactor %s, not a float" %
                               xFilesFactor)
 
-  if xFilesFactor < 0 or xFilesFactor > 1:
+  # NaN fails both comparisons below, so test the range positively:
+  # a NaN written to the header would make the file unreadable.
+  if not 0 <= xFilesFactor <= 1:
     raise InvalidXFilesFactor("Invalid xFilesFactor %s, not between 0 and 1" %
                               xFilesFactor)
 
@@ -555,9 +557,11 @@ def create(path, archiveList, xFilesFactor=None, aggregationMethod=None,
         os.fsync(fh.fileno())
       # Explicitly close the file to catch IOError on close()
       fh.close()
-    except IOError:
+    except (IOError, InvalidAggregationMethod, InvalidXFilesFactor):
       # if we got an IOError above, the file is either empty or half created.
-      # Better off deleting it to avoid surprises later
+      # The same applies when the header metadata is rejected, since the
+      # file has already been created by then. Better off deleting it to
+      # avoid surprises later (a leftover file blocks a retry).
       os.unlink(fh.name)
       raise
 

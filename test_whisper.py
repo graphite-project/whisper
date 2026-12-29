@@ -706,12 +706,22 @@ class TestWhisper(WhisperTestBase):
                                         'float')):
             whisper.setXFilesFactor(self.filename, "zero")
 
-        for invalid_xff in -1, 2:
+        for invalid_xff in -1, 2, float('nan'), float('inf'):
             with AssertRaisesException(
                 whisper.InvalidXFilesFactor('Invalid xFilesFactor %s, not '
                                             'between 0 and 1' %
                                             float(invalid_xff))):
                 whisper.setXFilesFactor(self.filename, invalid_xff)
+
+        # A rejected xFilesFactor must not corrupt the existing file
+        self.assertEqual(whisper.info(self.filename)['xFilesFactor'],
+                         target_xff)
+
+    def test_create_invalid_xff_leaves_no_file(self):
+        with self.assertRaises(whisper.InvalidXFilesFactor):
+            whisper.create(self.filename, [(60, 60)],
+                           xFilesFactor=float('nan'))
+        self.assertFalse(os.path.exists(self.filename))
 
     def test_update_single_archive(self):
         """
