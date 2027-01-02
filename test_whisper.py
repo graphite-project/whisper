@@ -5,6 +5,7 @@ import sys
 import time
 import math
 import random
+import runpy
 import struct
 import errno
 import subprocess
@@ -455,6 +456,38 @@ class TestWhisper(WhisperTestBase):
         # the point that ends a gap is always copied, so leave those out
         for t in list(range(now - 29, now - 20)) + list(range(now - 9, now)):
             self.assertEqual(filled[t], 0.0)
+
+    def _run_script(self, script, *args):
+        """run a script from bin/ in this process"""
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bin', script)
+        with patch.object(sys, 'argv', [path] + list(args)):
+            runpy.run_path(path, run_name='__main__')
+
+    def test_resize_aggregate_aligns_buckets(self):
+        """each resized point only aggregates values from its own interval"""
+        now = 1600000030
+        base = now - now % 60
+        whisper.create(self.filename, [(10, 60)])
+        points = [(t, t // 60) for t in range(base - 480, now, 10)]
+        with patch('time.time', return_value=now):
+            whisper.update_many(self.filename, points)
+            self._run_script('whisper-resize.py', self.filename, '60:60',
+                             '--aggregate', '--nobackup', '--silent')
+            (start, end, step), values = whisper.fetch(self.filename, base - 481, now)
+        self.assertEqual(values, [t // 60 for t in range(start, end, step)])
+
+    def test_resize_aggregate_keeps_high_precision_values(self):
+        """values of a lower precision archive don't end up in a higher one"""
+        now = 1600000030
+        whisper.create(self.filename, [(1, 600)], aggregationMethod='max')
+        points = [(t, t - now + 600) for t in range(now - 599, now + 1)]
+        with patch('time.time', return_value=now):
+            whisper.update_many(self.filename, points)
+            self._run_script('whisper-resize.py', self.filename, '1:120', '60:60',
+                             '--aggregate', '--nobackup', '--silent')
+            (start, end, step), values = whisper.fetch(self.filename, now - 100, now)
+        self.assertEqual(step, 1)
+        self.assertEqual(values, [t - now + 600 for t in range(start, end)])
 
     def test_merge_empty(self):
         """
