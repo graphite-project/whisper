@@ -1004,8 +1004,11 @@ archive on a read and request data older than the archive's retention
     valueList = [None] * points
     return (timeInfo, valueList)
 
+  readInterval = max(fromInterval, untilInterval - archive['retention'])
+  missingPoints = (readInterval - fromInterval) // step
+
   # Determine fromOffset
-  timeDistance = fromInterval - baseInterval
+  timeDistance = readInterval - baseInterval
   pointDistance = timeDistance // step
   byteDistance = pointDistance * pointSize
   fromOffset = archive['offset'] + (byteDistance % archive['size'])
@@ -1037,7 +1040,7 @@ archive on a read and request data older than the archive's retention
 
   # And finally we construct a list of values (optimize this!)
   valueList = [None] * points  # Pre-allocate entire list for speed
-  currentInterval = fromInterval
+  currentInterval = readInterval
 
   for i in xrange(0, len(unpackedSeries), 2):
     pointTime = unpackedSeries[i]
@@ -1047,7 +1050,7 @@ archive on a read and request data older than the archive's retention
     currentInterval += step
 
   timeInfo = (fromInterval, untilInterval, step)
-  return (timeInfo, valueList)
+  return (timeInfo, [None] * missingPoints + valueList)
 
 
 def merge(path_from, path_to, time_from=None, time_to=None, now=None):

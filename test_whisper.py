@@ -456,6 +456,17 @@ class TestWhisper(WhisperTestBase):
         for t in list(range(now - 29, now - 20)) + list(range(now - 9, now)):
             self.assertEqual(filled[t], 0.0)
 
+    def test_fetch_archive_to_select_beyond_retention(self):
+        """a range longer than the selected archive still returns its points"""
+        now = 1600000030
+        whisper.create(self.filename, [(1, 60), (60, 60)])
+        whisper.update_many(self.filename, [(t, t) for t in range(now - 59, now + 1)], now=now)
+
+        (start, end, step), values = whisper.fetch(
+            self.filename, now - 90, now, now=now, archiveToSelect='1s')
+        self.assertEqual((start, end, step), (now - 89, now + 1, 1))
+        self.assertEqual(values, [None] * 30 + list(range(now - 59, now + 1)))
+
     def test_merge_empty(self):
         """
         test merging from an empty database
