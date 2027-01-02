@@ -111,7 +111,7 @@ def fill_archives(src, dst, startFrom):
             elif v is not None and gapstart:
                 # ignore single units lost
                 if (start - gapstart) > archive['secondsPerPoint']:
-                    fill(src, dst, gapstart - step, start)
+                    fill(src, dst, gapstart - step, start - step)
                 gapstart = None
             elif gapstart and start == end - step:
                 fill(src, dst, gapstart - step, start)
