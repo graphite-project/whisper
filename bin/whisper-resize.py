@@ -172,13 +172,13 @@ if options.aggregate:
   new_info = whisper.info(newfile)
   new_archives = new_info['archives']
 
-  for archive in new_archives:
+  for archive in reversed(new_archives):
     step = archive['secondsPerPoint']
-    fromTime = now - archive['retention'] + now % step
-    untilTime = now + now % step + step
+    untilTime = now - now % step + step
+    fromTime = untilTime - archive['retention']
     if not options.quiet and not options.silent:
       print("(%s,%s,%s)" % (fromTime, untilTime, step))
-    timepoints_to_update = range(fromTime, untilTime, step)
+    timepoints_to_update = range(fromTime, untilTime + step, step)
     if not options.quiet and not options.silent:
       print("timepoints_to_update: %s" % timepoints_to_update)
     newdatapoints = []
