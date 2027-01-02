@@ -108,7 +108,7 @@ xFilesFactor = options.xFilesFactor
 for rra in relevant_rras:
   precision = rra['pdp_per_row'] * seconds_per_pdp
   points = rra['rows']
-  if not xFilesFactor:
+  if xFilesFactor is None:
     xFilesFactor = rra['xff']
   archives.append((precision, points))
 
@@ -132,7 +132,8 @@ for datasource in datasources:
     path = rrd_path.replace('.rrd', '%s.wsp' % suffix)
 
   try:
-    whisper.create(path, archives, xFilesFactor=xFilesFactor)
+    whisper.create(path, archives, xFilesFactor=xFilesFactor,
+                   aggregationMethod=options.aggregationMethod.lower())
   except whisper.InvalidConfiguration as e:
     raise SystemExit('[ERROR] %s' % str(e))
   size = os.stat(path).st_size

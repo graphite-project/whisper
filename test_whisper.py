@@ -5,6 +5,7 @@ import sys
 import time
 import math
 import random
+import runpy
 import struct
 import errno
 import subprocess
@@ -25,9 +26,9 @@ from six.moves import StringIO
 from six import assertRegex
 
 try:
-    from unittest.mock import patch, mock_open
+    from unittest.mock import MagicMock, patch, mock_open
 except ImportError:
-    from mock import patch, mock_open
+    from mock import MagicMock, patch, mock_open
 
 try:
     import unittest2 as unittest
@@ -455,6 +456,31 @@ class TestWhisper(WhisperTestBase):
         # the point that ends a gap is always copied, so leave those out
         for t in list(range(now - 29, now - 20)) + list(range(now - 9, now)):
             self.assertEqual(filled[t], 0.0)
+
+    def _run_script(self, script, *args):
+        """run a script from bin/ in this process"""
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bin', script)
+        with patch.object(sys, 'argv', [path] + list(args)):
+            runpy.run_path(path, run_name='__main__')
+
+    def test_rrd2whisper_options(self):
+        """rrd2whisper applies --aggregationMethod and --xFilesFactor to its output"""
+        rrdtool = MagicMock()
+        rrdtool.error = Exception
+        rrdtool.info.return_value = {
+            'step': 60,
+            'rra': [{'cf': 'MAX', 'pdp_per_row': 1, 'rows': 60, 'xff': 0.5}],
+            'ds': {'value': {}},
+        }
+        now = int(time.time())
+        rrdtool.fetch.return_value = ((now - 120, now, 60), ('value',), [(1.0,), (2.0,)])
+        with patch.dict(sys.modules, {'rrdtool': rrdtool}), \
+                patch('sys.stdout', new_callable=StringIO):
+            self._run_script('rrd2whisper.py', 'db.rrd',
+                             '--aggregationMethod', 'max', '--xFilesFactor', '0')
+        info = whisper.info(self.filename)
+        self.assertEqual(info['aggregationMethod'], 'max')
+        self.assertEqual(info['xFilesFactor'], 0)
 
     def test_merge_empty(self):
         """
