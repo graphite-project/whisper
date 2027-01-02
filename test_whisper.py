@@ -452,8 +452,7 @@ class TestWhisper(WhisperTestBase):
         filled = {start + i * step: v for i, v in enumerate(values)}
         for t in gap:
             self.assertEqual(filled[t], 5.0)
-        # the point that ends a gap is always copied, so leave those out
-        for t in list(range(now - 29, now - 20)) + list(range(now - 9, now)):
+        for t in list(range(now - 29, now - 20)) + list(range(now - 10, now)):
             self.assertEqual(filled[t], 0.0)
 
     def test_merge_empty(self):
